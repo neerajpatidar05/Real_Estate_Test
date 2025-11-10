@@ -9,14 +9,40 @@ import { DashboardPage } from './pages/DashboardPage';
 
 const AppContent: React.FC = () => {
   const [walletConnected, setWalletConnected] = useState(false);
+  const [walletAddress, setWalletAddress] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [favorites, setFavorites] = useState(['1', '4']);
   const navigate = useNavigate();
 
-  const handleConnectWallet = () => {
-    // Mock wallet connection with animation
-    setTimeout(() => {
-      setWalletConnected(!walletConnected);
-    }, 1000);
+  const handleConnectWallet = async () => {
+    try {
+      setError(null);
+
+      if (!(window as any).ethereum) {
+        setError("MetaMask not found. Please install it from https://metamask.io/");
+        return;
+      }
+
+      const accounts = await (window as any).ethereum.request({
+        method: "eth_requestAccounts",
+      });
+
+      const account = accounts[0];
+      setWalletAddress(account);
+      setWalletConnected(true);
+    } catch (err: any) {
+      if (err.code === 4001) {
+        setError("Connection rejected by user.");
+      } else {
+        setError("Failed to connect to wallet.");
+      }
+      console.error(err);
+    }
+  };
+
+  const handleDisconnectWallet = () => {
+    setWalletConnected(false);
+    setWalletAddress(null);
   };
 
   const handleToggleFavorite = (propertyId: string) => {
@@ -33,9 +59,16 @@ const AppContent: React.FC = () => {
 
   return (
     <>
+       {error && (
+        <div className="bg-red-100 text-red-700 text-center py-2">
+          {error}
+        </div>
+      )}
+
       <Navbar 
         onConnectWallet={handleConnectWallet}
         walletConnected={walletConnected}
+        walletAddress={walletAddress}
       />
       
       <Routes>
@@ -51,7 +84,7 @@ const AppContent: React.FC = () => {
         <Route 
           path="/listings" 
           element={
-            <ListingsPage 
+            <ListingsPage  
               onToggleFavorite={handleToggleFavorite}
               onPropertyClick={handlePropertyClick}
             />
@@ -76,6 +109,7 @@ const AppContent: React.FC = () => {
           element={
             <DashboardPage 
               walletConnected={walletConnected}
+              walletAddress={walletAddress}
               onConnectWallet={handleConnectWallet}
             />
           } 
